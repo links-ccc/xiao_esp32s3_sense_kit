@@ -1,0 +1,21 @@
+/*
+ * The connected Emily prototype uses an OV3660 camera module.
+ *
+ * The local Zephyr tree has no OV3660 video sensor driver yet. Keep the camera
+ * path disabled so HIL runs can still validate the rest of the stack and report
+ * camera as a real FAIL.
+ */
+
+/ {
+	chosen {
+		/delete-property/ zephyr,camera;
+	};
+};
+
+&ov3660 {
+	status = "disabled";
+};
+
+&lcd_cam_dvp {
+	status = "disabled";
+};

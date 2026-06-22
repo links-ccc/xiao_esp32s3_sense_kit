@@ -1,0 +1,10 @@
+sample:
+  name: Emily record photo stress
+  description: Capture photos during WAV recording and log audio gap/latency.
+tests:
+  sample.emily.record_photo_stress:
+    tags: emily hardware storage audio camera
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu

@@ -1,0 +1,27 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: Apache-2.0
+
+description: OV3660 CMOS video sensor
+
+compatible: "ovti,ov3660"
+
+include: i2c-device.yaml
+
+properties:
+  reset-gpios:
+    type: phandle-array
+    description: |
+      The RESET pin is asserted to disable the sensor and cause a hard reset.
+
+  pwdn-gpios:
+    type: phandle-array
+    description: |
+      The PWDN pin is asserted to disable the sensor.
+
+  clock-rate-control:
+    type: int
+    default: 0x80
+    description: |
+      Placeholder clock divider value used by the current XIAO ESP32S3 Sense
+      devicetree. A future OV3660 driver should replace this with register
+      names and valid ranges from the OV3660 datasheet.

@@ -1,0 +1,10 @@
+sample:
+  name: Emily WAV segment record
+  description: 30 minute 16 kHz 16-bit mono segmented WAV persistence test.
+tests:
+  sample.emily.wav_segment_record:
+    tags: emily hardware storage audio
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu

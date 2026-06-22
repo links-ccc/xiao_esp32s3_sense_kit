@@ -46,6 +46,14 @@ west build -b xiao_esp32s3_sense/esp32s3/procpu --shield xiao_esp32s3_sense_expa
 The shield keeps the Sense board's on-board microSD socket on SPI CS0 and maps
 the expansion board microSD socket to SPI CS1.
 
+## Camera
+
+The connected Emily prototype camera module is OV3660. The board devicetree
+describes the sensor as `ovti,ov3660`, but the local Zephyr tree does not yet
+include an OV3660 video sensor driver. Until that driver is added, the camera
+path is intentionally disabled instead of probing it as the upstream OV2640
+Sense variant.
+
 ## Bluetooth LE
 
 Fetch the Espressif binary HAL blobs once per workspace before building BLE

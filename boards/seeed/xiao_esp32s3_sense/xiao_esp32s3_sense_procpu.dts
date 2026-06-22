@@ -12,9 +12,10 @@
 	model = "Seeed XIAO ESP32S3 Sense PROCPU";
 	compatible = "seeed,xiao-esp32s3-sense", "seeed,xiao-esp32s3";
 
-	chosen {
-		zephyr,camera = &lcd_cam_dvp;
-	};
+	/* The connected Sense camera module is OV3660. There is no local
+	 * Zephyr OV3660 sensor driver yet, so do not select a zephyr,camera
+	 * device until the driver/binding pair is implemented.
+	 */
 };
 
 &i2c1 {
@@ -23,14 +24,14 @@
 	pinctrl-0 = <&i2c1_default>;
 	pinctrl-names = "default";
 
-	ov2640: ov2640@30 {
-		compatible = "ovti,ov2640";
+	ov3660: ov3660@30 {
+		compatible = "ovti,ov3660";
 		reg = <0x30>;
-		status = "okay";
+		status = "disabled";
 		clock-rate-control = <0x80>;
 
 		port {
-			ov2640_ep_out: endpoint {
+			ov3660_ep_out: endpoint {
 				remote-endpoint-label = "dvp_ep_in";
 			};
 		};
@@ -48,13 +49,13 @@
 };
 
 &lcd_cam_dvp {
-	status = "okay";
+	status = "disabled";
 	cam-clk = <10000000>;
-	source = <&ov2640>;
+	source = <&ov3660>;
 
 	port {
 		dvp_ep_in: endpoint {
-			remote-endpoint-label = "ov2640_ep_out";
+			remote-endpoint-label = "ov3660_ep_out";
 		};
 	};
 };

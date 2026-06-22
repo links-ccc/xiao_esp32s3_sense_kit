@@ -1,0 +1,78 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig EMILY_KIT
+	bool "Emily AI Badge support"
+	help
+	  Enable reusable firmware services for the Emily AI Badge prototype.
+
+if EMILY_KIT
+
+config EMILY_KIT_LOG_LEVEL
+	int "Emily kit log level"
+	default 3
+	help
+	  Zephyr log level used by Emily kit helper modules.
+
+config EMILY_STORAGE
+	bool "Emily AIBundle storage service"
+	depends on FILE_SYSTEM && FAT_FILESYSTEM_ELM
+	default y
+	select CRC
+	help
+	  Provides SD mounting helpers, .part file promotion, WAV helpers, and
+	  the AIBundle v0.1 raw-session directory writer.
+
+config EMILY_STORAGE_MOUNT_POINT
+	string "Emily storage mount point"
+	depends on EMILY_STORAGE
+	default "/SD:"
+	help
+	  Filesystem mount point used for the single MVP storage path.
+
+config EMILY_SESSION_ROOT
+	string "Emily session root directory"
+	depends on EMILY_STORAGE
+	default "/SD:/sessions"
+	help
+	  Root directory for AIBundle raw session folders.
+
+config EMILY_AUDIO
+	bool "Emily audio capture helper"
+	default y
+	help
+	  Provides a common 16 kHz mono audio capture API. It uses I2S RX when
+	  i2s0 is enabled and falls back to synthetic PCM for storage tests.
+
+config EMILY_CAMERA
+	bool "Emily camera capture helper"
+	depends on VIDEO && EMILY_STORAGE
+	default y
+	help
+	  Provides a common camera capture-to-file API using Zephyr video.
+
+config EMILY_UI
+	bool "Emily badge UI helper"
+	depends on GPIO
+	default y
+	select CHARACTER_FRAMEBUFFER if DISPLAY
+	help
+	  Provides OLED status text, button gesture classification, and optional
+	  buzzer feedback for the badge application.
+
+config EMILY_UI_DEBOUNCE_MS
+	int "Button debounce interval in milliseconds"
+	depends on EMILY_UI
+	default 30
+
+config EMILY_UI_DOUBLE_CLICK_MS
+	int "Double-click window in milliseconds"
+	depends on EMILY_UI
+	default 420
+
+config EMILY_UI_LONG_PRESS_MS
+	int "Long-press threshold in milliseconds"
+	depends on EMILY_UI
+	default 1200
+
+endif # EMILY_KIT

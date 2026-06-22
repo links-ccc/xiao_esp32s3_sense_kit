@@ -1,0 +1,10 @@
+sample:
+  name: Emily battery endurance
+  description: Continuous battery-powered record/photo/sync stress workflow.
+tests:
+  sample.emily.battery_endurance:
+    tags: emily hardware battery storage audio camera
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu

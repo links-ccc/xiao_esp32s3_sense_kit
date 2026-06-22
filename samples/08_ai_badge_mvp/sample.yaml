@@ -1,0 +1,10 @@
+sample:
+  name: Emily AI Badge MVP
+  description: Interactive badge session app with AIBundle raw output.
+tests:
+  sample.emily.ai_badge_mvp:
+    tags: emily hardware app storage audio camera
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu

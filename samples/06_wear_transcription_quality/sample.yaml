@@ -1,0 +1,10 @@
+sample:
+  name: Emily wear transcription quality
+  description: Chest-worn noisy-room audio capture with marker log for ASR review.
+tests:
+  sample.emily.wear_transcription_quality:
+    tags: emily hardware audio field-test
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu
