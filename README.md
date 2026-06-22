@@ -1,0 +1,47 @@
+# XIAO ESP32S3 Sense Zephyr Workspace
+
+This repository is the out-of-tree Zephyr module and manifest repository for
+the Seeed XIAO ESP32S3 Sense development board setup.
+
+It currently provides:
+
+- `xiao_esp32s3_sense/esp32s3/procpu`, an out-of-tree board definition based on
+  Zephyr's upstream `xiao_esp32s3/esp32s3/procpu/sense` support.
+- `xiao_esp32s3_sense_expansion_board`, a project-local shield for the Seeed
+  XIAO Expansion Board.
+- Board and DTS roots through `zephyr/module.yml`, so west can discover this
+  module's boards and shields.
+
+## Workspace
+
+The workspace directory is named `zephyr-workspace`.
+
+```sh
+cd zephyr-workspace
+west update
+west packages pip --install
+```
+
+## Build
+
+On this machine, ESP32 tooling such as `esptool` is installed in the west pipx
+environment. Add it to `PATH` before building:
+
+```sh
+export PATH="$HOME/.local/pipx/venvs/west/bin:$PATH"
+```
+
+Build a basic sample for the XIAO ESP32S3 Sense board:
+
+```sh
+west build -b xiao_esp32s3_sense/esp32s3/procpu zephyr/samples/hello_world
+```
+
+Build with the project-local expansion board shield:
+
+```sh
+west build -b xiao_esp32s3_sense/esp32s3/procpu --shield xiao_esp32s3_sense_expansion_board zephyr/samples/hello_world
+```
+
+The shield keeps the Sense board's on-board microSD socket on SPI CS0 and maps
+the expansion board microSD socket to SPI CS1.
