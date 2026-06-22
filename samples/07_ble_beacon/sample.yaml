@@ -1,0 +1,10 @@
+sample:
+  name: XIAO ESP32S3 BLE beacon
+  description: Validate Bluetooth LE advertising on the XIAO ESP32S3 Sense.
+tests:
+  sample.xiao_esp32s3.ble_beacon:
+    tags: bluetooth
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu

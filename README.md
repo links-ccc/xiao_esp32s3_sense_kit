@@ -24,11 +24,11 @@ west packages pip --install
 
 ## Build
 
-On this machine, ESP32 tooling such as `esptool` is installed in the west pipx
-environment. Add it to `PATH` before building:
+Add the Python environment that contains `west` and ESP32 tooling such as
+`esptool` to `PATH` before building. For example:
 
 ```sh
-export PATH="$HOME/.local/pipx/venvs/west/bin:$PATH"
+export PATH="$HOME/zephyrproject/.venv/bin:$PATH"
 ```
 
 Build a basic sample for the XIAO ESP32S3 Sense board:
@@ -45,3 +45,22 @@ west build -b xiao_esp32s3_sense/esp32s3/procpu --shield xiao_esp32s3_sense_expa
 
 The shield keeps the Sense board's on-board microSD socket on SPI CS0 and maps
 the expansion board microSD socket to SPI CS1.
+
+## Bluetooth LE
+
+Fetch the Espressif binary HAL blobs once per workspace before building BLE
+applications:
+
+```sh
+west blobs fetch hal_espressif
+```
+
+Build the local BLE validation sample:
+
+```sh
+west build -p always -b xiao_esp32s3_sense/esp32s3/procpu emily_kit/samples/07_ble_beacon
+```
+
+The board DTS enables the ESP32-S3 HCI controller node and selects it as
+`zephyr,bt-hci`, so BLE applications can enable Zephyr Bluetooth from their own
+`prj.conf` with `CONFIG_BT=y` and the required host roles/services.
