@@ -1,0 +1,9 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: Apache-2.0
+
+board:
+  name: xiao_esp32s3_sense
+  full_name: XIAO ESP32S3 Sense
+  vendor: seeed
+  socs:
+  - name: esp32s3

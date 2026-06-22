@@ -1,0 +1,17 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: Apache-2.0
+
+build:
+  # Path to the Kconfig file that will be sourced into Zephyr Kconfig tree.
+  # Path is relative from root of this repository.
+  kconfig: Kconfig
+  # Path to the folder that contains the CMakeLists.txt file to be included by
+  # Zephyr build system. The `.` is the root of this repository.
+  cmake: .
+  settings:
+    # Additional roots for boards and shields. Zephyr will use
+    # `<board_root>/boards`; `.` is the root of this repository.
+    board_root: .
+    # Zephyr will use `<dts_root>/dts` and `<dts_root>/dts/bindings` for
+    # additional DTS includes and bindings.
+    dts_root: .

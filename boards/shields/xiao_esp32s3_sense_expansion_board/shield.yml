@@ -1,0 +1,9 @@
+shield:
+  name: xiao_esp32s3_sense_expansion_board
+  full_name: Seeed XIAO Expansion Board for XIAO ESP32S3 Sense
+  vendor: seeed
+  supported_features:
+    - input
+    - rtc
+    - display
+    - sdhc

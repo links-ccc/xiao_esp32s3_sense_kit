@@ -1,0 +1,22 @@
+# Copyright (c) 2021 Nordic Semiconductor ASA
+# SPDX-License-Identifier: Apache-2.0
+
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: main
+      import:
+        # Keep the workspace focused on the XIAO ESP32S3 Sense board and the
+        # expansion-board peripherals used by this project.
+        name-allowlist:
+          - hal_espressif # ESP32-S3 SoC support
+          - mbedtls       # Wi-Fi/Bluetooth crypto support
+          - tf-psa-crypto # PSA crypto backend used by Mbed TLS
+          - mcuboot       # ESP32 bootloader/sysbuild support
+          - fatfs         # SD-card filesystem support
+          - lvgl          # OLED/display sample support
