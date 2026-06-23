@@ -46,10 +46,12 @@ config EMILY_AUDIO
 
 config EMILY_CAMERA
 	bool "Emily camera capture helper"
-	depends on VIDEO && EMILY_STORAGE
+	depends on EMILY_STORAGE
 	default y
 	help
-	  Provides a common camera capture-to-file API using Zephyr video.
+	  Provides a common camera capture-to-file API using Zephyr video when
+	  available. Without a video driver it can still expose sensor-probe
+	  stubs for board bring-up.
 
 config EMILY_UI
 	bool "Emily badge UI helper"
@@ -76,3 +78,60 @@ config EMILY_UI_LONG_PRESS_MS
 	default 1200
 
 endif # EMILY_KIT
+
+config EMILY_CAMERA_WIDTH
+	int "Emily camera capture width"
+	default 240
+	depends on VIDEO
+
+config EMILY_CAMERA_HEIGHT
+	int "Emily camera capture height"
+	default 240
+	depends on VIDEO
+
+config EMILY_CAMERA_BUFFER_COUNT
+	int "Emily camera queued video buffers"
+	default 0
+	range 0 3
+	depends on VIDEO
+	help
+	  0 follows the receiver minimum. Set to 1 for one-shot full-resolution
+	  pressure captures when two raw frames do not fit in external RAM.
+
+config EMILY_CAMERA_JPEG
+	bool "Use JPEG camera output"
+	default n
+	depends on VIDEO
+	help
+	  Request sensor-side JPEG output instead of raw RGB565. The receiver still
+	  allocates a worst-case frame buffer; captured data is trimmed to the JPEG
+	  EOI marker before it is written.
+
+config EMILY_CAMERA_ASYNC_WRITE
+	bool "Write camera frames from a background thread"
+	default n
+	depends on VIDEO && FILE_SYSTEM && MULTITHREADING
+	help
+	  Dequeue camera frames on the caller thread, then hand SD writes to a
+	  lower-priority thread so audio capture can continue while photos are
+	  flushed to storage.
+
+config EMILY_CAMERA_ASYNC_WRITE_STACK_SIZE
+	int "Emily async camera writer stack size"
+	default 4096
+	depends on EMILY_CAMERA_ASYNC_WRITE
+
+config EMILY_CAMERA_ASYNC_WRITE_CHUNK_SIZE
+	int "Emily async camera writer chunk size"
+	default 32768
+	depends on EMILY_CAMERA_ASYNC_WRITE
+	help
+	  Maximum bytes written per fs_write call by the camera writer. Smaller
+	  chunks reduce audio-write stalls at the cost of lower photo throughput.
+
+config EMILY_ENDURANCE_SECONDS
+	int "Emily endurance sample duration in seconds"
+	default 0
+	help
+	  0 runs until battery depletion or manual reset. Set a finite value for
+	  USB-powered HIL validation runs.

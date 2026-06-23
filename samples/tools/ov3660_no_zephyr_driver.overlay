@@ -1,9 +1,9 @@
 /*
  * The connected Emily prototype uses an OV3660 camera module.
  *
- * The local Zephyr tree has no OV3660 video sensor driver yet. Keep the camera
- * path disabled so HIL runs can still validate the rest of the stack and report
- * camera as a real FAIL.
+ * The local Zephyr tree has no OV3660 video sensor driver yet. Keep the
+ * zephyr,camera chosen node disabled so samples skip frame capture, but leave
+ * DVP enabled because ESP32-S3 drives the camera XCLK from lcd_cam_dvp.
  */
 
 / {
@@ -13,9 +13,9 @@
 };
 
 &ov3660 {
-	status = "disabled";
+	status = "okay";
 };
 
 &lcd_cam_dvp {
-	status = "disabled";
+	status = "okay";
 };

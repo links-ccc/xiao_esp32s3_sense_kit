@@ -5,3 +5,4 @@
 # as the module Kconfig entry point (see zephyr/module.yml).
 
 rsource "subsys/emily/Kconfig"
+rsource "drivers/Kconfig"

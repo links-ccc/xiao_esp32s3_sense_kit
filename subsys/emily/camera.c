@@ -11,6 +11,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/drivers/i2c.h>
 #include <zephyr/fs/fs.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -31,15 +32,110 @@ LOG_MODULE_REGISTER(emily_camera, CONFIG_EMILY_KIT_LOG_LEVEL);
 #define CONFIG_VIDEO_BUFFER_POOL_ALIGN 32
 #endif
 
-#define EMILY_CAMERA_WIDTH 240U
-#define EMILY_CAMERA_HEIGHT 240U
-#define EMILY_CAMERA_FORMAT VIDEO_FOURCC_FROM_STR("RGBP")
+#define EMILY_CAMERA_WIDTH CONFIG_EMILY_CAMERA_WIDTH
+#define EMILY_CAMERA_HEIGHT CONFIG_EMILY_CAMERA_HEIGHT
+#define EMILY_CAMERA_FORMAT \
+	(IS_ENABLED(CONFIG_EMILY_CAMERA_JPEG) ? VIDEO_PIX_FMT_JPEG : VIDEO_PIX_FMT_RGB565)
+#define EMILY_CAMERA_DEQUEUE_TIMEOUT_MS \
+	((CONFIG_EMILY_CAMERA_WIDTH >= 1024 || CONFIG_EMILY_CAMERA_HEIGHT >= 768) ? 20000 : 5000)
+#define EMILY_OV3660_REG_PIDH 0x300aU
+#define EMILY_OV3660_REG_PIDL 0x300bU
+#define EMILY_OV3660_CHIP_ID 0x3660U
+#define EMILY_OV3660_ALT_ADDR 0x3cU
 
 #if defined(CONFIG_VIDEO) && DT_HAS_CHOSEN(zephyr_camera)
 #define EMILY_HAS_CAMERA 1
 #else
 #define EMILY_HAS_CAMERA 0
 #endif
+
+#if DT_NODE_EXISTS(DT_NODELABEL(ov3660)) && DT_NODE_HAS_STATUS(DT_NODELABEL(ov3660), okay)
+#define EMILY_HAS_OV3660_SENSOR 1
+#else
+#define EMILY_HAS_OV3660_SENSOR 0
+#endif
+
+#if EMILY_HAS_OV3660_SENSOR
+static int emily_ov3660_read_reg(const struct i2c_dt_spec *sensor, uint16_t reg,
+				 uint8_t *value)
+{
+	uint8_t reg_addr[2] = {
+		(uint8_t)(reg >> 8),
+		(uint8_t)(reg & 0xffU),
+	};
+
+	return i2c_write_read_dt(sensor, reg_addr, sizeof(reg_addr), value, 1);
+}
+
+static int emily_ov3660_read_id_at(const struct i2c_dt_spec *base, uint16_t addr,
+				   uint16_t *id)
+{
+	struct i2c_dt_spec sensor = *base;
+	uint8_t high;
+	uint8_t low;
+	int ret;
+
+	sensor.addr = addr;
+	ret = emily_ov3660_read_reg(&sensor, EMILY_OV3660_REG_PIDH, &high);
+	if (ret < 0) {
+		return ret;
+	}
+
+	ret = emily_ov3660_read_reg(&sensor, EMILY_OV3660_REG_PIDL, &low);
+	if (ret < 0) {
+		return ret;
+	}
+
+	*id = ((uint16_t)high << 8) | low;
+	return 0;
+}
+#endif
+
+static int emily_camera_probe_sensor(struct emily_camera_context *ctx)
+{
+#if EMILY_HAS_OV3660_SENSOR
+	const struct i2c_dt_spec sensor = I2C_DT_SPEC_GET(DT_NODELABEL(ov3660));
+	const uint16_t addrs[] = { sensor.addr, EMILY_OV3660_ALT_ADDR };
+	int last_ret = -ENODEV;
+
+	if (!i2c_is_ready_dt(&sensor)) {
+		LOG_WRN("camera probe: I2C bus %s not ready", sensor.bus->name);
+		return -ENODEV;
+	}
+
+	k_msleep(20);
+	for (size_t i = 0; i < ARRAY_SIZE(addrs); i++) {
+		uint16_t id;
+		int ret;
+
+		if (i > 0 && addrs[i] == addrs[0]) {
+			continue;
+		}
+
+		ret = emily_ov3660_read_id_at(&sensor, addrs[i], &id);
+		if (ret < 0) {
+			LOG_WRN("camera probe addr=0x%02x failed (%d)", addrs[i], ret);
+			last_ret = ret;
+			continue;
+		}
+
+		LOG_INF("camera sensor: OV3660 addr=0x%02x id=0x%04x probe-only",
+			addrs[i], id);
+		if (id != EMILY_OV3660_CHIP_ID) {
+			return -EIO;
+		}
+
+		ctx->sensor_ready = true;
+		ctx->sensor_id = id;
+		return 0;
+	}
+
+	return last_ret;
+#else
+	ARG_UNUSED(ctx);
+	return -ENODEV;
+#endif
+}
 
 int emily_camera_start(struct emily_camera_context *ctx)
 {
@@ -79,11 +175,11 @@ int emily_camera_start(struct emily_camera_context *ctx)
 		return ret;
 	}
 
-	uint8_t needed = MAX(caps.min_vbuf_count, 2U);
-	uint8_t available = MIN((uint8_t)CONFIG_VIDEO_BUFFER_POOL_NUM_MAX,
-				(uint8_t)3U);
+	uint8_t requested = (uint8_t)CONFIG_EMILY_CAMERA_BUFFER_COUNT;
+	uint8_t needed = requested ? requested : MAX(caps.min_vbuf_count, 2U);
+	uint8_t available = MIN((uint8_t)CONFIG_VIDEO_BUFFER_POOL_NUM_MAX, needed);
 
-	if (needed > available) {
+	if (needed > CONFIG_VIDEO_BUFFER_POOL_NUM_MAX || available == 0U) {
 		return -ENOMEM;
 	}
 
@@ -116,7 +212,7 @@ int emily_camera_start(struct emily_camera_context *ctx)
 		ctx->fmt.height, ctx->fmt.size);
 	return 0;
 #else
-	return -ENODEV;
+	return emily_camera_probe_sensor(ctx);
 #endif
 }
 
@@ -138,10 +234,15 @@ int emily_camera_capture_to_file(struct emily_camera_context *ctx,
 	}
 
 	struct video_buffer *vbuf = NULL;
-	int ret = video_dequeue(ctx->dev, &vbuf, K_SECONDS(5));
+	int ret = video_dequeue(ctx->dev, &vbuf, K_MSEC(EMILY_CAMERA_DEQUEUE_TIMEOUT_MS));
 
 	if (ret < 0) {
 		return ret;
+	}
+
+	if (ctx->queued_buffers == 1U) {
+		(void)video_stream_stop(ctx->dev, VIDEO_BUF_TYPE_OUTPUT);
+		ctx->streaming = false;
 	}
 
 	struct fs_file_t raw;
@@ -197,11 +298,22 @@ int emily_camera_capture_to_file(struct emily_camera_context *ctx,
 
 	int qret = video_enqueue(ctx->dev, vbuf);
 
+	if (qret == 0 && ctx->queued_buffers == 1U) {
+		qret = video_stream_start(ctx->dev, VIDEO_BUF_TYPE_OUTPUT);
+		ctx->streaming = (qret == 0);
+	}
+
 	return ret < 0 ? ret : qret;
 #else
 	ARG_UNUSED(meta_path);
-	return -ENODEV;
-#endif
+	return -ENOTSUP;
+	#endif
+}
+
+int emily_camera_wait_async(struct emily_camera_context *ctx)
+{
+	ARG_UNUSED(ctx);
+	return 0;
 }
 
 int emily_camera_stop(struct emily_camera_context *ctx)
@@ -237,7 +349,9 @@ const char *emily_camera_format_name(const struct emily_camera_context *ctx)
 
 	return fourcc;
 #else
-	ARG_UNUSED(ctx);
+	if (ctx != NULL && ctx->sensor_ready) {
+		return "ov3660-probe";
+	}
 	return "unavailable";
 #endif
 }

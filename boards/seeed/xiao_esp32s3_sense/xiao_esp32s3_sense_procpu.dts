@@ -12,10 +12,9 @@
 	model = "Seeed XIAO ESP32S3 Sense PROCPU";
 	compatible = "seeed,xiao-esp32s3-sense", "seeed,xiao-esp32s3";
 
-	/* The connected Sense camera module is OV3660. There is no local
-	 * Zephyr OV3660 sensor driver yet, so do not select a zephyr,camera
-	 * device until the driver/binding pair is implemented.
-	 */
+	chosen {
+		zephyr,camera = &lcd_cam_dvp;
+	};
 };
 
 &i2c1 {
@@ -24,10 +23,10 @@
 	pinctrl-0 = <&i2c1_default>;
 	pinctrl-names = "default";
 
-	ov3660: ov3660@30 {
+	ov3660: ov3660@3c {
 		compatible = "ovti,ov3660";
-		reg = <0x30>;
-		status = "disabled";
+		reg = <0x3c>;
+		status = "okay";
 		clock-rate-control = <0x80>;
 
 		port {
@@ -49,8 +48,8 @@
 };
 
 &lcd_cam_dvp {
-	status = "disabled";
-	cam-clk = <10000000>;
+	status = "okay";
+	cam-clk = <16000000>;
 	source = <&ov3660>;
 
 	port {
@@ -61,7 +60,7 @@
 };
 
 &spi2 {
-	cs-gpios = <&gpio0 21 GPIO_ACTIVE_LOW>;
+	cs-gpios = <&gpio0 3 GPIO_ACTIVE_LOW>;
 
 	sdcard: sdcard@0 {
 		compatible = "zephyr,sdhc-spi-slot";

@@ -12,9 +12,16 @@
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/crc.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/sys/util.h>
 
 #if defined(CONFIG_SOC_SERIES_ESP32S3)
 #include <hal/usb_serial_jtag_ll.h>
+#endif
+
+#if defined(CONFIG_EMILY_CAMERA_ASYNC_WRITE_CHUNK_SIZE)
+#define EMILY_FS_WRITE_CHUNK_SIZE CONFIG_EMILY_CAMERA_ASYNC_WRITE_CHUNK_SIZE
+#else
+#define EMILY_FS_WRITE_CHUNK_SIZE 32768
 #endif
 
 #ifndef EMILY_STARTUP_DELAY_MS
@@ -22,6 +29,8 @@
 #endif
 
 #define EMILY_USJ_POLL_OUT_TIMEOUT_MS 50
+
+K_MUTEX_DEFINE(emily_fs_mutex);
 
 #if defined(CONFIG_SOC_SERIES_ESP32S3)
 static void emily_usb_serial_jtag_putc(uint8_t c)
@@ -87,6 +96,8 @@ void emily_result(const char *name, int ret)
 int emily_mount_sd(FATFS *fat_fs, struct fs_mount_t *mount)
 {
 #if defined(CONFIG_FAT_FILESYSTEM_ELM)
+	int ret;
+
 	memset(fat_fs, 0, sizeof(*fat_fs));
 	memset(mount, 0, sizeof(*mount));
 
@@ -94,7 +105,9 @@ int emily_mount_sd(FATFS *fat_fs, struct fs_mount_t *mount)
 	mount->fs_data = fat_fs;
 	mount->mnt_point = EMILY_SD_MOUNT;
 
-	int ret = fs_mount(mount);
+	k_mutex_lock(&emily_fs_mutex, K_FOREVER);
+	ret = fs_mount(mount);
+	k_mutex_unlock(&emily_fs_mutex);
 
 	if (ret == -EALREADY) {
 		return 0;
@@ -110,16 +123,48 @@ int emily_mount_sd(FATFS *fat_fs, struct fs_mount_t *mount)
 
 int emily_unmount_sd(struct fs_mount_t *mount)
 {
-	return fs_unmount(mount);
+	int ret;
+
+	k_mutex_lock(&emily_fs_mutex, K_FOREVER);
+	ret = fs_unmount(mount);
+	k_mutex_unlock(&emily_fs_mutex);
+
+	return ret;
 }
 
 int emily_ensure_dir(const char *path)
 {
-	int ret = fs_mkdir(path);
+	int ret;
+
+	k_mutex_lock(&emily_fs_mutex, K_FOREVER);
+	ret = fs_mkdir(path);
+	k_mutex_unlock(&emily_fs_mutex);
 
 	if (ret == -EEXIST) {
 		return 0;
 	}
+
+	return ret;
+}
+
+int emily_open_file(struct fs_file_t *file, const char *path, fs_mode_t flags)
+{
+	int ret;
+
+	k_mutex_lock(&emily_fs_mutex, K_FOREVER);
+	ret = fs_open(file, path, flags);
+	k_mutex_unlock(&emily_fs_mutex);
+
+	return ret;
+}
+
+int emily_close_file(struct fs_file_t *file)
+{
+	int ret;
+
+	k_mutex_lock(&emily_fs_mutex, K_FOREVER);
+	ret = fs_close(file);
+	k_mutex_unlock(&emily_fs_mutex);
 
 	return ret;
 }
@@ -129,7 +174,12 @@ int emily_write_all(struct fs_file_t *file, const void *data, size_t len)
 	const uint8_t *p = data;
 
 	while (len > 0U) {
-		ssize_t wrote = fs_write(file, p, len);
+		size_t chunk = MIN(len, (size_t)EMILY_FS_WRITE_CHUNK_SIZE);
+		ssize_t wrote;
+
+		k_mutex_lock(&emily_fs_mutex, K_FOREVER);
+		wrote = fs_write(file, p, chunk);
+		k_mutex_unlock(&emily_fs_mutex);
 
 		if (wrote < 0) {
 			return (int)wrote;
@@ -140,6 +190,7 @@ int emily_write_all(struct fs_file_t *file, const void *data, size_t len)
 
 		p += wrote;
 		len -= (size_t)wrote;
+		k_yield();
 	}
 
 	return 0;
@@ -147,7 +198,13 @@ int emily_write_all(struct fs_file_t *file, const void *data, size_t len)
 
 int emily_sync_file(struct fs_file_t *file)
 {
-	return fs_sync(file);
+	int ret;
+
+	k_mutex_lock(&emily_fs_mutex, K_FOREVER);
+	ret = fs_sync(file);
+	k_mutex_unlock(&emily_fs_mutex);
+
+	return ret;
 }
 
 void emily_fill_pattern(uint8_t *buf, size_t len, uint32_t seed)

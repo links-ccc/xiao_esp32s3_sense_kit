@@ -11,7 +11,7 @@
 #include <zephyr/sys/reboot.h>
 #include <zephyr/sys/printk.h>
 
-#define ENDURANCE_SECONDS 0U
+#define ENDURANCE_SECONDS CONFIG_EMILY_ENDURANCE_SECONDS
 #define SEGMENT_SECONDS 300U
 #define PHOTO_INTERVAL_SECONDS 60U
 #define SYNC_SECONDS 5U
@@ -54,7 +54,8 @@ int main(void)
 	int ret;
 
 	emily_banner("05 battery endurance");
-	printk("ENDURANCE_SECONDS=0 means run until battery depletion or manual reset\n");
+	printk("ENDURANCE_SECONDS=%u (0 means run until battery depletion or manual reset)\n",
+	       ENDURANCE_SECONDS);
 
 	ret = emily_mount_sd(&fat_fs, &mount);
 	emily_result("SD mount", ret);
@@ -84,6 +85,9 @@ int main(void)
 	emily_result("camera start", ret);
 	if (ret < 0) {
 		printk("[WARN] endurance continues without camera\n");
+	} else if (!camera.streaming) {
+		printk("[INFO] camera sensor detected as %s; photo capture disabled\n",
+		       emily_camera_format_name(&camera));
 	}
 
 	boot_ms = k_uptime_get();

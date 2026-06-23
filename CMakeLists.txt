@@ -9,3 +9,7 @@ zephyr_include_directories(include)
 if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/subsys/CMakeLists.txt)
   add_subdirectory(subsys)
 endif()
+
+if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/drivers/CMakeLists.txt)
+  add_subdirectory(drivers)
+endif()

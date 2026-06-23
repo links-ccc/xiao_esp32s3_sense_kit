@@ -9,11 +9,13 @@
 #include <zephyr/fs/fs.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/sys/util.h>
 
 #define TEST_SECONDS 180U
 #define PHOTO_COUNT 10U
 #define CHUNK_SAMPLES 512U
 #define SYNC_SECONDS 5U
+#define PHOTO_EXT (IS_ENABLED(CONFIG_EMILY_CAMERA_JPEG) ? "jpg" : "raw")
 
 int main(void)
 {
@@ -76,6 +78,9 @@ int main(void)
 	emily_result("camera start", ret);
 	if (ret < 0) {
 		printk("[WARN] continuing audio-only stress because camera is unavailable\n");
+	} else if (!camera.streaming) {
+		printk("[INFO] camera sensor detected as %s; photo capture disabled\n",
+		       emily_camera_format_name(&camera));
 	}
 
 	start_ms = k_uptime_get();
@@ -119,7 +124,8 @@ int main(void)
 			int64_t photo_start = k_uptime_get();
 
 			snprintk(raw_path, sizeof(raw_path),
-				 EMILY_DATA_DIR "/stress_photo_%02u.raw", photo_index);
+				 EMILY_DATA_DIR "/stress_photo_%02u.%s", photo_index,
+				 PHOTO_EXT);
 			snprintk(meta_path, sizeof(meta_path),
 				 EMILY_DATA_DIR "/stress_photo_%02u.txt", photo_index);
 
@@ -160,6 +166,11 @@ int main(void)
 	(void)emily_wav_finish(&wav, EMILY_AUDIO_RATE_HZ,
 			       EMILY_AUDIO_CHANNELS, EMILY_AUDIO_BITS, data_bytes);
 	fs_close(&wav);
+
+	ret = emily_camera_wait_async(&camera);
+	if (ret < 0) {
+		printk("[FAIL] camera async write (%d)\n", ret);
+	}
 
 	char line[160];
 	int len = snprintk(line, sizeof(line),

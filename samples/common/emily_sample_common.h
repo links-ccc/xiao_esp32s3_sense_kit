@@ -29,6 +29,8 @@ void emily_result(const char *name, int ret);
 int emily_mount_sd(FATFS *fat_fs, struct fs_mount_t *mount);
 int emily_unmount_sd(struct fs_mount_t *mount);
 int emily_ensure_dir(const char *path);
+int emily_open_file(struct fs_file_t *file, const char *path, fs_mode_t flags);
+int emily_close_file(struct fs_file_t *file);
 int emily_write_all(struct fs_file_t *file, const void *data, size_t len);
 int emily_sync_file(struct fs_file_t *file);
 

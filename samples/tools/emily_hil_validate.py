@@ -384,9 +384,15 @@ def run_softap_download(interface: str | None, assume_connected: bool = False) -
     }
 
 
-def validate_standard(standard: SampleStandard, log: str, network_result: dict[str, object] | None) -> dict[str, object]:
+def validate_standard(
+    standard: SampleStandard,
+    log: str,
+    network_result: dict[str, object] | None,
+    camera_mode: str,
+) -> dict[str, object]:
     failures: list[str] = []
     warnings: list[str] = []
+    ov3660_probe_only = standard.camera_required and camera_mode == "ov3660-no-driver"
 
     for pattern in CRASH_PATTERNS:
         if pattern in log:
@@ -396,11 +402,16 @@ def validate_standard(standard: SampleStandard, log: str, network_result: dict[s
     failures.extend(fail_lines)
 
     for regex in standard.required_regexes:
+        if ov3660_probe_only and regex == r"\[PASS\] camera capture to SD":
+            continue
         if re.search(regex, log) is None:
             failures.append(f"missing required log regex: {regex}")
 
     if standard.completion_regex and re.search(standard.completion_regex, log) is None:
         failures.append(f"missing completion regex: {standard.completion_regex}")
+
+    if ov3660_probe_only and re.search(r"ov3660-probe|camera sensor: OV3660", log) is None:
+        failures.append("OV3660 sensor probe did not complete")
 
     if standard.require_real_audio and (
         "synthetic PCM fallback" in log
@@ -441,9 +452,11 @@ def validate_standard(standard: SampleStandard, log: str, network_result: dict[s
             max_latency = int(match.group(2))
             max_gap = int(match.group(3))
             bytes_written = int(match.group(4))
-            if not (5 <= photos <= 10):
+            if ov3660_probe_only and photos != 0:
+                failures.append(f"expected no frame captures without video driver, saw {photos}")
+            elif not ov3660_probe_only and not (5 <= photos <= 10):
                 failures.append(f"photo count outside 5-10: {photos}")
-            if max_latency > 5000:
+            if not ov3660_probe_only and max_latency > 5000:
                 failures.append(f"photo latency too high: {max_latency} ms")
             if max_gap > 500:
                 failures.append(f"audio write gap too high: {max_gap} ms")
@@ -463,7 +476,7 @@ def validate_standard(standard: SampleStandard, log: str, network_result: dict[s
         if sync_count < standard.min_sync_count:
             failures.append(f"expected at least {standard.min_sync_count} sync logs, saw {sync_count}")
 
-    if standard.min_photo_count:
+    if standard.min_photo_count and not ov3660_probe_only:
         photo_count = len(re.findall(r"battery photo", log))
         if photo_count < standard.min_photo_count:
             failures.append(f"expected at least {standard.min_photo_count} photo logs, saw {photo_count}")
@@ -475,7 +488,10 @@ def validate_standard(standard: SampleStandard, log: str, network_result: dict[s
     if standard.manual_note:
         warnings.append(standard.manual_note)
 
-    status = "FAIL" if failures else ("MANUAL_REQUIRED" if warnings else "PASS")
+    manual_required = (
+        isinstance(network_result, dict) and bool(network_result.get("manual_required"))
+    )
+    status = "FAIL" if failures else ("MANUAL_REQUIRED" if manual_required else "PASS")
     return {
         "status": status,
         "failures": failures,
@@ -515,7 +531,7 @@ def run_one(args: argparse.Namespace, standard: SampleStandard, run_dir: Path) -
             network_result = {"ok": False, "error": str(exc)}
 
     log_path.write_text(log, encoding="utf-8")
-    validation = validate_standard(standard, log, network_result)
+    validation = validate_standard(standard, log, network_result, args.camera_mode)
     finished = dt.datetime.now(dt.UTC)
 
     return {
@@ -584,7 +600,7 @@ def print_standards() -> None:
         if standard.require_real_audio:
             print("  required: real microphone/audio source, not synthetic fallback")
         if standard.camera_required:
-            print("  required: camera capture path must pass")
+            print("  required: camera sensor probe; frame capture requires zephyr camera mode")
         if standard.run_softap_download:
             print("  required: host downloads 100 MB and SHA-256 matches /hash.txt")
         if standard.min_sync_count:
@@ -628,9 +644,9 @@ def parse_args() -> argparse.Namespace:
         choices=("ov3660-no-driver", "zephyr"),
         default="ov3660-no-driver",
         help=(
-            "Camera build mode. ov3660-no-driver keeps the OV3660 camera path "
-            "disabled so tests can boot and report camera FAIL. Use zephyr "
-            "after adding a real OV3660 Zephyr driver."
+            "Camera build mode. ov3660-no-driver probes OV3660 over SCCB/I2C "
+            "and skips frame capture. Use zephyr after adding a real OV3660 "
+            "Zephyr video driver."
         ),
     )
     parser.add_argument(

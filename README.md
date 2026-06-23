@@ -43,8 +43,10 @@ Build with the project-local expansion board shield:
 west build -b xiao_esp32s3_sense/esp32s3/procpu --shield xiao_esp32s3_sense_expansion_board zephyr/samples/hello_world
 ```
 
-The shield keeps the Sense board's on-board microSD socket on SPI CS0 and maps
-the expansion board microSD socket to SPI CS1.
+The Sense board's on-board microSD socket uses D2/GPIO3 for SPI CS. The generic
+XIAO expansion board microSD socket also uses D2, so this project-local shield
+keeps the on-board socket enabled and leaves the expansion board socket disabled
+unless the hardware is modified to provide a separate chip-select line.
 
 ## Camera
 

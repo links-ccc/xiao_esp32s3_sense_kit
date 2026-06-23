@@ -161,7 +161,7 @@ static int capture_photo_event(void)
 	int len;
 
 	if (!rec.camera_ready) {
-		return -ENODEV;
+		return rec.camera.sensor_ready ? -ENOTSUP : -ENODEV;
 	}
 
 	index = ++rec.session.photo_index;
@@ -251,10 +251,13 @@ static int start_recording(void)
 	}
 
 	ret = emily_camera_start(&rec.camera);
-	rec.camera_ready = ret == 0;
+	rec.camera_ready = ret == 0 && rec.camera.streaming;
 	if (ret < 0) {
 		printk("[WARN] camera unavailable (%d); double click will log errors\n",
 		       ret);
+	} else if (!rec.camera_ready) {
+		printk("[WARN] camera sensor detected as %s; photo capture disabled\n",
+		       emily_camera_format_name(&rec.camera));
 	}
 
 	rec.segment_index = 0U;
