@@ -12,5 +12,9 @@
 
 __pycache__/
 
+# local hardware validation output
+/samples/validation_runs/
+/validation_runs/
+
 # docs
 /doc/_build*

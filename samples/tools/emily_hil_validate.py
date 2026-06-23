@@ -78,7 +78,10 @@ STANDARDS: dict[str, SampleStandard] = {
         path="samples/02_wav_segment_record",
         title="30 minute 16 kHz/16-bit/mono segmented WAV recording",
         timeout_s=1900,
-        completion_regex=r"02 complete",
+        completion_regex=(
+            r"(?:02 complete|\[FAIL\] SD mount|\[FAIL\] create data dir|"
+            r"\[FAIL\] open manifest|\[FAIL\] audio start)"
+        ),
         required_regexes=(r"segment 5 done bytes=\d+ crc32=[0-9a-fA-F]+ ret=0",),
         require_real_audio=True,
     ),
@@ -87,7 +90,7 @@ STANDARDS: dict[str, SampleStandard] = {
         path="samples/03_record_photo_stress",
         title="Record while capturing 5-10 photos without audio gaps",
         timeout_s=260,
-        completion_regex=r"03 complete photos=\d+",
+        completion_regex=r"(?:03 complete photos=\d+|\[FAIL\] SD mount|\[FAIL\] open wav|\[FAIL\] audio start)",
         camera_required=True,
         require_real_audio=True,
     ),
@@ -105,7 +108,7 @@ STANDARDS: dict[str, SampleStandard] = {
         path="samples/05_battery_endurance",
         title="USB-powered endurance stress: recording + photo + sync",
         timeout_s=100,
-        completion_regex=None,
+        completion_regex=r"(?:05 complete|\[FAIL\] SD mount|\[FAIL\] open first segment|\[FAIL\] audio start)",
         required_regexes=(r"\[PASS\] open first segment",),
         camera_required=True,
         require_real_audio=True,
@@ -118,7 +121,11 @@ STANDARDS: dict[str, SampleStandard] = {
         path="samples/06_wear_transcription_quality",
         title="Wear-mode capture for later transcription quality scoring",
         timeout_s=380,
-        completion_regex=r"wear segment 0 closed bytes=\d+ crc=[0-9a-fA-F]+",
+        completion_regex=(
+            r"(?:wear segment 0 closed bytes=\d+ crc=[0-9a-fA-F]+|"
+            r"\[FAIL\] SD mount|\[FAIL\] open session|\[FAIL\] open markers|"
+            r"\[FAIL\] audio start|\[FAIL\] open first segment)"
+        ),
         require_real_audio=True,
         manual_note=(
             "Actual meeting/expo transcription quality requires a worn-field "
@@ -590,7 +597,7 @@ def print_standards() -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", default=os.environ.get("EMILY_PORT") or discover_port())
+    parser.add_argument("--port", default=os.environ.get("EMILY_PORT"))
     parser.add_argument("--west", default="/Users/links/zephyrproject/.venv/bin/west")
     parser.add_argument("--west-root", type=Path, default=WEST_ROOT)
     parser.add_argument("--build-root", type=Path, default=Path("/private/tmp"))
@@ -658,6 +665,9 @@ def main() -> int:
     if args.list_standards:
         print_standards()
         return 0
+
+    if not args.port:
+        args.port = discover_port()
 
     sample_ids = [item.strip() for item in args.samples.split(",") if item.strip()]
     unknown = [sample_id for sample_id in sample_ids if sample_id not in STANDARDS]
