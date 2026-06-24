@@ -1,0 +1,41 @@
+project:
+  name: xiao-badge-device
+  version: 0.2.0-device
+  objective: >
+    Build the XIAO ESP32S3 Sense device-side firmware as a stable data source
+    for a Mac Bridge.
+scope:
+  in:
+    - WAV audio recording to SD
+    - photo capture to SD
+    - manifest.jsonl event index
+    - ack.jsonl uploaded state
+    - SoftAP HTTP API
+    - diagnostic web page
+    - Mac Bridge compatible pull sync
+  out:
+    - transcription
+    - meeting summaries
+    - cloud upload
+    - workstation-side integration
+api_contract:
+  base_path: /api/v1
+  auth:
+    type: dev_token
+    transports:
+      - query_token
+      - header_x_badge_token
+  endpoints:
+    - GET /device
+    - GET /status
+    - GET /events
+    - GET /file
+    - POST /photo/capture
+    - POST /record/start
+    - POST /record/stop
+    - POST /ack
+acceptance:
+  - /api/v1/device returns capabilities
+  - /api/v1/status returns sd/camera/mic status
+  - pending events can be listed, downloaded, and acked
+  - uploaded state survives reboot through manifest plus ack logs

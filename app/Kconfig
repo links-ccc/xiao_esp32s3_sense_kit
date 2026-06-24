@@ -1,0 +1,118 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: Apache-2.0
+
+mainmenu "Emily Badge V2 device application"
+
+config APP_BADGE_NAME
+	string "Device display name"
+	default "XIAO AI Badge"
+
+config APP_DEVICE_ID
+	string "Stable device identifier"
+	default "xiao-badge-001"
+
+config APP_FIRMWARE_VERSION
+	string "Application firmware version"
+	default "0.2.0-device"
+
+config APP_HARDWARE_NAME
+	string "Hardware name"
+	default "xiao-esp32s3-sense"
+
+config APP_STORAGE_ROOT
+	string "Badge storage root"
+	default "/SD:/badge"
+
+config APP_HTTP_PORT
+	int "HTTP server port"
+	default 8080
+
+config APP_DEV_TOKEN
+	string "Development API token"
+	default "emily-dev"
+	help
+	  Token accepted as X-Badge-Token or token query parameter for mutating
+	  API calls. This is a local development guard, not production security.
+
+config APP_STA_SSID
+	string "Router Wi-Fi SSID"
+	default ""
+	help
+	  When set, the badge first connects as a station to this router SSID.
+	  If empty or connection fails, the app falls back to the local SoftAP.
+
+config APP_STA_PSK
+	string "Router Wi-Fi password"
+	default ""
+
+config APP_STA_CONNECT_TIMEOUT_SECONDS
+	int "Router Wi-Fi connect timeout"
+	default 20
+	range 5 120
+
+config APP_SOFTAP_FALLBACK
+	bool "Start SoftAP when STA is unavailable"
+	default y
+
+config APP_SOFTAP_SSID
+	string "SoftAP SSID"
+	default "emilytest"
+
+config APP_SOFTAP_PSK
+	string "SoftAP password"
+	default "emilytest"
+
+config APP_SOFTAP_CHANNEL
+	int "SoftAP channel"
+	default 6
+	range 1 13
+
+config APP_SOFTAP_IP_ADDRESS
+	string "SoftAP IPv4 address"
+	default "192.168.4.1"
+
+config APP_SOFTAP_NETMASK
+	string "SoftAP IPv4 netmask"
+	default "255.255.255.0"
+
+config APP_MAX_EVENTS
+	int "Maximum manifest events kept in RAM"
+	default 48
+	range 8 512
+
+config APP_HTTP_REQUEST_MAX
+	int "Maximum HTTP request bytes"
+	default 2048
+	range 512 8192
+
+config APP_HTTP_IO_CHUNK
+	int "HTTP and storage transfer chunk bytes"
+	default 1024
+	range 256 8192
+
+config APP_HTTP_STACK_SIZE
+	int "HTTP server thread stack size"
+	default 8192
+
+config APP_RECORD_STACK_SIZE
+	int "Recording worker stack size"
+	default 8192
+
+config APP_RECORD_CHUNK_SAMPLES
+	int "Audio samples per recording chunk"
+	default 512
+	range 128 4096
+
+config APP_RECORD_SYNC_SECONDS
+	int "WAV fsync interval while recording"
+	default 5
+	range 1 60
+
+config APP_RECORD_MAX_SECONDS
+	int "Maximum single recording duration"
+	default 0
+	help
+	  0 means recording continues until POST /api/record/stop or the button
+	  stop gesture. Set a finite value for unattended validation runs.
+
+source "Kconfig.zephyr"

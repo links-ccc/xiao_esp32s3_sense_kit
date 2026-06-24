@@ -53,17 +53,17 @@
 
 &xiao_spi {
 	status = "okay";
-	cs-gpios = <&gpio0 21 GPIO_ACTIVE_LOW>, <&xiao_d 2 GPIO_ACTIVE_LOW>;
+	cs-gpios = <&gpio0 3 GPIO_ACTIVE_LOW>;
 
 	sdhc_expansion: sdhc@1 {
 		compatible = "zephyr,sdhc-spi-slot";
 		reg = <1>;
-		status = "okay";
+		status = "disabled";
 
 		mmc {
 			compatible = "zephyr,sdmmc-disk";
 			disk-name = "SD2";
-			status = "okay";
+			status = "disabled";
 		};
 
 		spi-max-frequency = <24000000>;

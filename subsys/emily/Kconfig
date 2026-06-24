@@ -1,0 +1,137 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig EMILY_KIT
+	bool "Emily AI Badge support"
+	help
+	  Enable reusable firmware services for the Emily AI Badge prototype.
+
+if EMILY_KIT
+
+config EMILY_KIT_LOG_LEVEL
+	int "Emily kit log level"
+	default 3
+	help
+	  Zephyr log level used by Emily kit helper modules.
+
+config EMILY_STORAGE
+	bool "Emily AIBundle storage service"
+	depends on FILE_SYSTEM && FAT_FILESYSTEM_ELM
+	default y
+	select CRC
+	help
+	  Provides SD mounting helpers, .part file promotion, WAV helpers, and
+	  the AIBundle v0.1 raw-session directory writer.
+
+config EMILY_STORAGE_MOUNT_POINT
+	string "Emily storage mount point"
+	depends on EMILY_STORAGE
+	default "/SD:"
+	help
+	  Filesystem mount point used for the single MVP storage path.
+
+config EMILY_SESSION_ROOT
+	string "Emily session root directory"
+	depends on EMILY_STORAGE
+	default "/SD:/sessions"
+	help
+	  Root directory for AIBundle raw session folders.
+
+config EMILY_AUDIO
+	bool "Emily audio capture helper"
+	default y
+	help
+	  Provides a common 16 kHz mono audio capture API. It uses I2S RX when
+	  i2s0 is enabled and falls back to synthetic PCM for storage tests.
+
+config EMILY_CAMERA
+	bool "Emily camera capture helper"
+	depends on EMILY_STORAGE
+	default y
+	help
+	  Provides a common camera capture-to-file API using Zephyr video when
+	  available. Without a video driver it can still expose sensor-probe
+	  stubs for board bring-up.
+
+config EMILY_UI
+	bool "Emily badge UI helper"
+	depends on GPIO
+	default y
+	select CHARACTER_FRAMEBUFFER if DISPLAY
+	help
+	  Provides OLED status text, button gesture classification, and optional
+	  buzzer feedback for the badge application.
+
+config EMILY_UI_DEBOUNCE_MS
+	int "Button debounce interval in milliseconds"
+	depends on EMILY_UI
+	default 30
+
+config EMILY_UI_DOUBLE_CLICK_MS
+	int "Double-click window in milliseconds"
+	depends on EMILY_UI
+	default 420
+
+config EMILY_UI_LONG_PRESS_MS
+	int "Long-press threshold in milliseconds"
+	depends on EMILY_UI
+	default 1200
+
+endif # EMILY_KIT
+
+config EMILY_CAMERA_WIDTH
+	int "Emily camera capture width"
+	default 240
+	depends on VIDEO
+
+config EMILY_CAMERA_HEIGHT
+	int "Emily camera capture height"
+	default 240
+	depends on VIDEO
+
+config EMILY_CAMERA_BUFFER_COUNT
+	int "Emily camera queued video buffers"
+	default 0
+	range 0 3
+	depends on VIDEO
+	help
+	  0 follows the receiver minimum. Set to 1 for one-shot full-resolution
+	  pressure captures when two raw frames do not fit in external RAM.
+
+config EMILY_CAMERA_JPEG
+	bool "Use JPEG camera output"
+	default n
+	depends on VIDEO
+	help
+	  Request sensor-side JPEG output instead of raw RGB565. The receiver still
+	  allocates a worst-case frame buffer; captured data is trimmed to the JPEG
+	  EOI marker before it is written.
+
+config EMILY_CAMERA_ASYNC_WRITE
+	bool "Write camera frames from a background thread"
+	default n
+	depends on VIDEO && FILE_SYSTEM && MULTITHREADING
+	help
+	  Dequeue camera frames on the caller thread, then hand SD writes to a
+	  lower-priority thread so audio capture can continue while photos are
+	  flushed to storage.
+
+config EMILY_CAMERA_ASYNC_WRITE_STACK_SIZE
+	int "Emily async camera writer stack size"
+	default 4096
+	depends on EMILY_CAMERA_ASYNC_WRITE
+
+config EMILY_CAMERA_ASYNC_WRITE_CHUNK_SIZE
+	int "Emily async camera writer chunk size"
+	default 32768
+	depends on EMILY_CAMERA_ASYNC_WRITE
+	help
+	  Maximum bytes written per fs_write call by the camera writer. Smaller
+	  chunks reduce audio-write stalls at the cost of lower photo throughput.
+
+config EMILY_ENDURANCE_SECONDS
+	int "Emily endurance sample duration in seconds"
+	default 0
+	help
+	  0 runs until battery depletion or manual reset. Set a finite value for
+	  USB-powered HIL validation runs.

@@ -1,0 +1,10 @@
+sample:
+  name: Emily all peripherals init
+  description: Initialize OLED, button, buzzer, RTC, SD, audio, and camera together.
+tests:
+  sample.emily.all_peripherals_init:
+    tags: emily hardware
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu

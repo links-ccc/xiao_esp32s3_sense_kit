@@ -51,6 +51,19 @@
 		};
 	};
 
+	i2s0_pdm_rx_default: i2s0_pdm_rx_default {
+		group1 {
+			pinmux = <I2S0_I_WS_GPIO42>;
+			output-enable;
+		};
+
+		group2 {
+			pinmux = <I2S0_I_SD_GPIO41>;
+			input-enable;
+			bias-disable;
+		};
+	};
+
 	lcd_cam_default: lcd_cam_default {
 		group1 {
 			pinmux = <LCD_CAM_CAM_CLK_GPIO10>;

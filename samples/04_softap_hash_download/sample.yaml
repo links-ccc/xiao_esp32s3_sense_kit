@@ -1,0 +1,10 @@
+sample:
+  name: Emily SoftAP hash download
+  description: Serve deterministic 100 MB test payload from SoftAP with CRC32.
+tests:
+  sample.emily.softap_hash_download:
+    tags: emily hardware wifi
+    platform_allow:
+      - xiao_esp32s3_sense/esp32s3/procpu
+    integration_platforms:
+      - xiao_esp32s3_sense/esp32s3/procpu
