@@ -55,6 +55,77 @@ LOG_MODULE_REGISTER(emily_camera, CONFIG_EMILY_KIT_LOG_LEVEL);
 #define EMILY_HAS_OV3660_SENSOR 0
 #endif
 
+#if EMILY_HAS_CAMERA
+static uint32_t emily_camera_jpeg_payload_size(const uint8_t *data, uint32_t size)
+{
+	for (uint32_t i = 1U; i < size; i++) {
+		if (data[i - 1U] == 0xffU && data[i] == 0xd9U) {
+			return i + 1U;
+		}
+	}
+
+	return size;
+}
+
+static uint32_t emily_camera_frame_bytes(const struct video_format *fmt,
+					 const struct video_buffer *vbuf)
+{
+	uint32_t bytes = vbuf->bytesused ? vbuf->bytesused : vbuf->size;
+
+	if (fmt->pixelformat == VIDEO_PIX_FMT_JPEG) {
+		bytes = emily_camera_jpeg_payload_size(vbuf->buffer, bytes);
+	}
+
+	return bytes;
+}
+
+static int emily_camera_requeue_output_buffers(struct emily_camera_context *ctx)
+{
+	while (true) {
+		struct video_buffer *vbuf = NULL;
+		int ret = video_dequeue(ctx->dev, &vbuf, K_NO_WAIT);
+
+		if (ret == -EAGAIN) {
+			return 0;
+		}
+		if (ret < 0) {
+			return ret;
+		}
+		if (vbuf == NULL) {
+			return 0;
+		}
+
+		vbuf->type = VIDEO_BUF_TYPE_OUTPUT;
+		ret = video_enqueue(ctx->dev, vbuf);
+		if (ret < 0) {
+			return ret;
+		}
+	}
+}
+
+static int emily_camera_restart_stream(struct emily_camera_context *ctx)
+{
+	int ret;
+
+	if (ctx->streaming) {
+		ret = video_stream_stop(ctx->dev, VIDEO_BUF_TYPE_OUTPUT);
+		ctx->streaming = false;
+		if (ret < 0) {
+			return ret;
+		}
+	}
+
+	ret = emily_camera_requeue_output_buffers(ctx);
+	if (ret < 0) {
+		return ret;
+	}
+
+	ret = video_stream_start(ctx->dev, VIDEO_BUF_TYPE_OUTPUT);
+	ctx->streaming = ret == 0;
+	return ret;
+}
+#endif
+
 #if EMILY_HAS_OV3660_SENSOR
 static int emily_ov3660_read_reg(const struct i2c_dt_spec *sensor, uint16_t reg,
 				 uint8_t *value)
@@ -176,7 +247,8 @@ int emily_camera_start(struct emily_camera_context *ctx)
 	}
 
 	uint8_t requested = (uint8_t)CONFIG_EMILY_CAMERA_BUFFER_COUNT;
-	uint8_t needed = requested ? requested : MAX(caps.min_vbuf_count, 2U);
+	uint8_t needed = requested ? MAX(requested, caps.min_vbuf_count) :
+				     MAX(caps.min_vbuf_count, 2U);
 	uint8_t available = MIN((uint8_t)CONFIG_VIDEO_BUFFER_POOL_NUM_MAX, needed);
 
 	if (needed > CONFIG_VIDEO_BUFFER_POOL_NUM_MAX || available == 0U) {
@@ -229,20 +301,40 @@ int emily_camera_capture_to_file(struct emily_camera_context *ctx,
 	}
 
 #if EMILY_HAS_CAMERA
+	struct video_buffer *vbuf = NULL;
+	int ret;
+
 	if (!ctx->streaming) {
-		return -EIO;
+		ret = emily_camera_restart_stream(ctx);
+		if (ret < 0) {
+			return ret;
+		}
 	}
 
-	struct video_buffer *vbuf = NULL;
-	int ret = video_dequeue(ctx->dev, &vbuf, K_MSEC(EMILY_CAMERA_DEQUEUE_TIMEOUT_MS));
+	ret = video_dequeue(ctx->dev, &vbuf, K_MSEC(EMILY_CAMERA_DEQUEUE_TIMEOUT_MS));
 
+	if (ret < 0) {
+		if (ret == -EAGAIN) {
+			int restart_ret = emily_camera_restart_stream(ctx);
+
+			if (restart_ret < 0) {
+				return restart_ret;
+			}
+
+			ret = video_dequeue(ctx->dev, &vbuf,
+					    K_MSEC(EMILY_CAMERA_DEQUEUE_TIMEOUT_MS));
+		}
+	}
 	if (ret < 0) {
 		return ret;
 	}
 
-	if (ctx->queued_buffers == 1U) {
-		(void)video_stream_stop(ctx->dev, VIDEO_BUF_TYPE_OUTPUT);
-		ctx->streaming = false;
+	ret = video_stream_stop(ctx->dev, VIDEO_BUF_TYPE_OUTPUT);
+	ctx->streaming = false;
+	if (ret < 0) {
+		vbuf->type = VIDEO_BUF_TYPE_OUTPUT;
+		(void)video_enqueue(ctx->dev, vbuf);
+		return ret;
 	}
 
 	struct fs_file_t raw;
@@ -250,7 +342,7 @@ int emily_camera_capture_to_file(struct emily_camera_context *ctx,
 	fs_file_t_init(&raw);
 	ret = fs_open(&raw, raw_path, FS_O_CREATE | FS_O_WRITE | FS_O_TRUNC);
 	if (ret == 0) {
-		uint32_t bytes = vbuf->bytesused ? vbuf->bytesused : vbuf->size;
+		uint32_t bytes = emily_camera_frame_bytes(&ctx->fmt, vbuf);
 
 		ret = emily_storage_write_all(&raw, vbuf->buffer, bytes);
 		if (ret == 0) {
@@ -296,11 +388,15 @@ int emily_camera_capture_to_file(struct emily_camera_context *ctx,
 		}
 	}
 
+	vbuf->type = VIDEO_BUF_TYPE_OUTPUT;
 	int qret = video_enqueue(ctx->dev, vbuf);
 
-	if (qret == 0 && ctx->queued_buffers == 1U) {
+	if (qret == 0) {
+		qret = emily_camera_requeue_output_buffers(ctx);
+	}
+	if (qret == 0) {
 		qret = video_stream_start(ctx->dev, VIDEO_BUF_TYPE_OUTPUT);
-		ctx->streaming = (qret == 0);
+		ctx->streaming = qret == 0;
 	}
 
 	return ret < 0 ? ret : qret;

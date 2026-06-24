@@ -1,0 +1,5 @@
+# Copy to app/wifi.local.conf or generate it from the Mac keychain.
+# Do not commit app/wifi.local.conf.
+CONFIG_APP_STA_SSID="YourRouterSSID"
+CONFIG_APP_STA_PSK="YourRouterPassword"
+CONFIG_APP_SOFTAP_FALLBACK=y

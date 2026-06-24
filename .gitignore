@@ -1,5 +1,6 @@
 # editors
 .vscode
+.DS_Store
 *.swp
 *~
 
@@ -13,6 +14,7 @@
 __pycache__/
 
 # local hardware validation output
+/badge-verify/
 /samples/validation_runs/
 /validation_runs/
 

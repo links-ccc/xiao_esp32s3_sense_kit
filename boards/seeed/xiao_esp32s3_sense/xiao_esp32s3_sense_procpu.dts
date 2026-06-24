@@ -41,6 +41,12 @@
 	status = "okay";
 };
 
+&i2s0 {
+	status = "okay";
+	pinctrl-0 = <&i2s0_pdm_rx_default>;
+	pinctrl-names = "default";
+};
+
 &lcd_cam {
 	status = "okay";
 	pinctrl-0 = <&lcd_cam_default>;

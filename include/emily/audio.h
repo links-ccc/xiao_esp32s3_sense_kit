@@ -19,6 +19,7 @@ struct device;
 struct emily_audio_context {
 	const struct device *i2s_dev;
 	bool using_i2s;
+	bool using_pdm;
 	uint32_t sample_rate;
 	uint32_t sample_cursor;
 	int64_t next_synthetic_deadline_ms;
